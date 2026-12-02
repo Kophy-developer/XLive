@@ -42,6 +42,7 @@ import {
 } from "@/lib/comment-emoji";
 import { onSocketEvent } from "@/lib/socket";
 import { useAuthStore, useFeedViewerStore } from "@/lib/stores";
+import { fallbackCloudinaryUrl } from "@/lib/fallback-cloudinary-url";
 import { cloudinaryUrl, cn, formatCount, handleLabel, isImageFeedItem, isOwnFeedItem, isRemovedFeedRecord, looksLikeImageUrl, looksLikeVideoUrl, originalMediaUrl, pickPreferredMediaUrl, playbackVideoUrl, publicHandle } from "@/lib/utils";
 import {
   albumContainsId,
@@ -851,7 +852,14 @@ function ZoomableImage({
   onLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
 }) {
   const [scale, setScale] = useState(1);
+  const [currentSrc, setCurrentSrc] = useState(src);
+  const triedFallback = useRef(false);
   const pinch = useRef<{ dist: number; scale: number } | null>(null);
+
+  useEffect(() => {
+    setCurrentSrc(src);
+    triedFallback.current = false;
+  }, [src]);
 
   function clamp(next: number) {
     return Math.min(4, Math.max(1, next));
@@ -895,11 +903,18 @@ function ZoomableImage({
       }}
     >
       <img
-        src={src}
+        src={currentSrc}
         alt=""
         className="h-full w-full bg-black object-contain"
         style={{ transform: `scale(${scale})`, transformOrigin: "center center" }}
         onLoad={onLoad}
+        onError={() => {
+          if (triedFallback.current) return;
+          const next = fallbackCloudinaryUrl(src, "image");
+          if (!next) return;
+          triedFallback.current = true;
+          setCurrentSrc(next);
+        }}
       />
     </div>
   );
@@ -929,7 +944,7 @@ function ReelMedia({
   const asVideo = Boolean(file) && !isImageFeedItem(item, file) && !looksLikeImageUrl(file);
 
   if (!asVideo) {
-    const src = originalMediaUrl(playback);
+    const src = originalMediaUrl(item.streamUrl || item.mediaUrl || playback);
     return (
       <ZoomableImage
         src={src}
@@ -955,9 +970,13 @@ function ReelVideo({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const [currentSrc, setCurrentSrc] = useState(src);
+  const triedFallback = useRef(false);
 
   useEffect(() => {
     setUnavailable(false);
+    setCurrentSrc(src);
+    triedFallback.current = false;
   }, [src]);
 
   useEffect(() => {
@@ -971,14 +990,14 @@ function ReelVideo({
     } else {
       el.pause();
     }
-  }, [active, src, unavailable]);
+  }, [active, currentSrc, unavailable]);
 
   if (unavailable) return <VideoUnavailable poster={poster} />;
 
   return (
     <video
       ref={ref}
-      src={src}
+      src={currentSrc}
       poster={poster ? cloudinaryUrl(poster, "c_fill,w_720,h_1280") : undefined}
       autoPlay={active}
       playsInline
@@ -994,13 +1013,13 @@ function ReelVideo({
       onError={(e) => {
         if (e.currentTarget.error?.code === MediaError.MEDIA_ERR_ABORTED) return;
         void (async () => {
-          try {
-            const res = await fetch(src, { method: "HEAD" });
-            if (res.status === 404 || res.status === 410) {
-              setUnavailable(true);
+          if (!triedFallback.current) {
+            const next = fallbackCloudinaryUrl(src, "video");
+            if (next) {
+              triedFallback.current = true;
+              setCurrentSrc(next);
               return;
             }
-          } catch {
           }
           setUnavailable(true);
         })();

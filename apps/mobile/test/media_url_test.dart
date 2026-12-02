@@ -41,4 +41,29 @@ void main() {
     expect(resolveMediaUrl(signed, resourceType: 'video'), signed);
     expect(playbackVideoUrl(signed), signed);
   });
+
+  test('fallbackCloudinaryUrl repairs the broken video streamUrl', () {
+    const broken =
+        'https://res.cloudinary.com/dnof89azc/image/upload/s--vGFBuVeq--/v1/x-live/posts/6b0af638020fc882d32bfa04/posts_6b0af638020fc882d32bfa04_bf9c4b3d-aad0-47a1-957b-310ae1863cc2.mp4?_a=BAMAK+kS0';
+    const fixed =
+        'https://res.cloudinary.com/dnof89azc/video/upload/v1/x-live/posts/6b0af638020fc882d32bfa04/posts_6b0af638020fc882d32bfa04_bf9c4b3d-aad0-47a1-957b-310ae1863cc2.mp4.mp4';
+    expect(fallbackCloudinaryUrl(broken, kind: 'video'), fixed);
+    expect(fallbackCloudinaryUrl(fixed, kind: 'video'), '');
+  });
+
+  test('fallbackCloudinaryUrl repairs the broken image streamUrl', () {
+    const broken =
+        'https://res.cloudinary.com/dnof89azc/image/upload/s--Hxl8jbkT--/v1/x-live/posts/6b0af638020fc882d32bfa04/posts_6b0af638020fc882d32bfa04_029ad0ce-44f8-4765-8b16-17989ddef27d.jpg?_a=BAMAK+kS0';
+    const fixed =
+        'https://res.cloudinary.com/dnof89azc/image/upload/v1/x-live/posts/6b0af638020fc882d32bfa04/posts_6b0af638020fc882d32bfa04_029ad0ce-44f8-4765-8b16-17989ddef27d.jpg.jpg';
+    expect(fallbackCloudinaryUrl(broken, kind: 'image'), fixed);
+    expect(fallbackCloudinaryUrl(fixed, kind: 'image'), '');
+  });
+
+  test('fallbackCloudinaryUrl uses the media kind, not the URL type', () {
+    const broken =
+        'https://res.cloudinary.com/dnof89azc/image/upload/s--vGFBuVeq--/v1/x-live/posts/6b0af638020fc882d32bfa04/posts_6b0af638020fc882d32bfa04_bf9c4b3d-aad0-47a1-957b-310ae1863cc2.mp4';
+    expect(fallbackCloudinaryUrl(broken, kind: 'video'), contains('/video/upload/'));
+    expect(fallbackCloudinaryUrl(broken, kind: 'image'), contains('/image/upload/'));
+  });
 }
