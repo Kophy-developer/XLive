@@ -99,3 +99,24 @@ String? _inferCloudinaryResourceType(String path) {
   if (RegExp(r'^[a-f0-9-]{36}$').hasMatch(lower)) return 'video';
   return 'video';
 }
+
+
+/// Retry target when a Cloudinary post URL 404s because the public_id includes the extension.
+String fallbackCloudinaryUrl(String? raw, {required String kind}) {
+  if (raw == null) return '';
+  final trimmed = raw.trim();
+  final match = RegExp(
+    r'^(https?://res\.cloudinary\.com/[^/]+)/(?:image|video|raw)/(?:upload|authenticated|private)/(?:s--[^/]+--/)?(?:v\d+/)?(.+?)(?:\?.*)?$',
+    caseSensitive: false,
+  ).firstMatch(trimmed);
+  if (match == null) return '';
+  final path = match.group(2)!;
+  final extMatch = RegExp(r'\.([a-z0-9]+)$', caseSensitive: false).firstMatch(path);
+  if (extMatch == null) return '';
+  final ext = extMatch.group(1)!;
+  final alreadyDoubled = RegExp('\\.$ext\\.$ext\$', caseSensitive: false).hasMatch(path);
+  final doubled = alreadyDoubled ? path : '$path.$ext';
+  final type = kind == 'video' ? 'video' : 'image';
+  final fallback = '${match.group(1)!}/$type/upload/v1/$doubled';
+  return fallback == trimmed.split('?').first ? '' : fallback;
+}

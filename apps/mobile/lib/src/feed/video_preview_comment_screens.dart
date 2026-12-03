@@ -457,6 +457,11 @@ class _VideoClipPreviewScreenState extends State<VideoClipPreviewScreen> with Wi
       if (_videoController == controller) _videoController = null;
       if (!mounted || token != _mediaLoadToken) return;
       final missing = await _urlIsMissing(url);
+      final fallback = fallbackCloudinaryUrl(url, kind: 'video');
+      if (missing && fallback.isNotEmpty) {
+        await _initVideo(fallback);
+        return;
+      }
       if (!mounted || token != _mediaLoadToken) return;
       setState(() {
         _videoReady = false;
@@ -502,9 +507,10 @@ class _VideoClipPreviewScreenState extends State<VideoClipPreviewScreen> with Wi
     final imageType = treatAsImageArg ? 'image' : 'video';
 
     if (treatAsImageArg) {
-      final thumb = resolveMediaUrl(widget.args.thumbnailUrl, resourceType: 'image');
-      if (thumb.isNotEmpty) {
-        await playResolved(thumb, treatAsImage: true);
+      final passed = widget.args.mediaUrl?.trim();
+      if (passed != null && passed.isNotEmpty) {
+        final resolved = resolveMediaUrl(passed, resourceType: 'image');
+        await playResolved(resolved, treatAsImage: true);
         return;
       }
     }
@@ -1562,7 +1568,17 @@ class _VideoClipPreviewScreenState extends State<VideoClipPreviewScreen> with Wi
           child: Image.network(
             src,
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 64)),
+            errorBuilder: (_, _, _) {
+              final fallback = fallbackCloudinaryUrl(src, kind: 'image');
+              if (fallback.isEmpty) {
+                return const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 64));
+              }
+              return Image.network(
+                fallback,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 64)),
+              );
+            },
           ),
         ),
       );
