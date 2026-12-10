@@ -681,6 +681,8 @@ class _PaymentMethodSheetState extends State<_PaymentMethodSheet> with WidgetsBi
         flow: 'redirect',
         packageId: '${widget.coins}',
         coins: widget.coins,
+        returnUrl: 'https://www.xlive.ng/wallet',
+        cancelUrl: 'https://www.xlive.ng/wallet',
       );
       final url = result.checkoutUrl;
       if (url == null || url.isEmpty) {

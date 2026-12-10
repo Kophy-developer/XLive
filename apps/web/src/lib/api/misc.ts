@@ -103,6 +103,8 @@ export type FundInitiatePayload = {
   flow?: "redirect" | "sdk";
   coins?: number;
   packageId?: string;
+  returnUrl?: string;
+  cancelUrl?: string;
 };
 
 export type FundInitiateResult = {
@@ -125,6 +127,8 @@ export async function initiateFund(payload: number | FundInitiatePayload): Promi
         flow: payload.flow || "redirect",
         ...(payload.coins ? { coins: payload.coins } : {}),
         ...(payload.packageId ? { packageId: payload.packageId } : {}),
+        ...(payload.returnUrl ? { returnUrl: payload.returnUrl } : {}),
+        ...(payload.cancelUrl ? { cancelUrl: payload.cancelUrl } : {}),
       };
 
   const res = await api.post<Record<string, unknown>>("/api/x-live/wallet/fund/initiate", body);

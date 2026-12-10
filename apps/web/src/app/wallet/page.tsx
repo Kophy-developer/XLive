@@ -96,10 +96,17 @@ function WalletContent() {
   }, []);
 
   useEffect(() => {
-    const paymentId = searchParams.get("paymentId") || searchParams.get("reference") || searchParams.get("trxref");
-    if (paymentId) {
-      verifyFund({ paymentId, reference: paymentId })
+    const queryPaymentId = searchParams.get("paymentId");
+    const reference = searchParams.get("reference") || searchParams.get("trxref") || undefined;
+    const storedPaymentId = typeof window !== "undefined" ? sessionStorage.getItem("xlive_pending_payment_id") : null;
+    const paymentId = queryPaymentId || storedPaymentId || reference;
+    if (paymentId && (queryPaymentId || reference)) {
+      verifyFund({ paymentId, reference: reference || paymentId })
         .then(() => {
+          if (typeof window !== "undefined") {
+            sessionStorage.removeItem("xlive_pending_payment_id");
+            window.history.replaceState({}, "", "/wallet");
+          }
           setVerifyMessage({ type: "success", text: "Payment verified successfully. Your balance has been updated." });
           refetchWallet();
           refetchTxns();
@@ -136,13 +143,20 @@ function WalletContent() {
     setVerifyMessage(null);
 
     try {
+      const walletUrl = typeof window !== "undefined" ? `${window.location.origin}/wallet` : undefined;
       const res = await initiateFund({
         amount: Number(amountUsd.toFixed(2)),
         provider,
         flow: "redirect",
         coins,
         packageId: String(coins),
+        returnUrl: walletUrl,
+        cancelUrl: walletUrl,
       });
+
+      if (res.paymentId && typeof window !== "undefined") {
+        sessionStorage.setItem("xlive_pending_payment_id", res.paymentId);
+      }
 
       if (res.authorizationUrl) {
         window.location.href = res.authorizationUrl;

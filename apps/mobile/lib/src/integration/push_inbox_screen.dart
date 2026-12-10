@@ -308,7 +308,7 @@ class _PushInboxScreenState extends State<PushInboxScreen> {
                                       ),
                                       if (event.body != null && event.body!.isNotEmpty) ...[
                                         const SizedBox(height: 4),
-                                        Text(event.body!, style: TextStyle(color: Colors.grey.shade700, height: 1.35)),
+                                        Text(_formatBody(event), style: TextStyle(color: Colors.grey.shade700, height: 1.35)),
                                       ],
                                       const SizedBox(height: 6),
                                       Row(
@@ -334,6 +334,23 @@ class _PushInboxScreenState extends State<PushInboxScreen> {
     );
   }
 
+  String _formatBody(InAppNotification event) {
+    final raw = event.body ?? '';
+    final type = event.type.toLowerCase();
+    final title = event.title.toLowerCase();
+    if (!type.contains('wallet') && !title.contains('wallet')) return raw;
+    final match = RegExp(
+      r'\+?\$([\d.,]+)\s+added\.\s*Balance:\s*([\d.,]+)\s*USD',
+      caseSensitive: false,
+    ).firstMatch(raw);
+    if (match == null) return raw;
+    final paidUsd = double.tryParse(match.group(1)!.replaceAll(',', ''));
+    final balUsd = double.tryParse(match.group(2)!.replaceAll(',', ''));
+    if (paidUsd == null || balUsd == null) return raw;
+    final addedCoins = (paidUsd * 100).round();
+    final totalCoins = (balUsd * 100).round();
+    return '\$${paidUsd.toStringAsFixed(2)} paid for $addedCoins coins. Balance: $totalCoins coins';
+  }
 }
 
 class _PushInboxEmptyBody extends StatelessWidget {

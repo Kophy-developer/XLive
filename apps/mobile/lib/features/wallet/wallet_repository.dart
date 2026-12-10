@@ -26,6 +26,8 @@ class WalletRepository {
     String flow = 'sdk',
     String? packageId,
     int? coins,
+    String? returnUrl,
+    String? cancelUrl,
   }) async {
     final body = <String, dynamic>{
       'amount': amount,
@@ -34,6 +36,8 @@ class WalletRepository {
     };
     if (packageId != null && packageId.isNotEmpty) body['packageId'] = packageId;
     if (coins != null && coins > 0) body['coins'] = coins;
+    if (returnUrl != null && returnUrl.isNotEmpty) body['returnUrl'] = returnUrl;
+    if (cancelUrl != null && cancelUrl.isNotEmpty) body['cancelUrl'] = cancelUrl;
     final json = await _client.apiPost(
       '/api/x-live/wallet/fund/initiate',
       body: body,
