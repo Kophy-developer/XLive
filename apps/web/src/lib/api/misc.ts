@@ -192,7 +192,7 @@ export async function getGiftCatalog(): Promise<GiftCatalogItem[]> {
       id: String(g.id ?? g._id ?? g.giftId ?? ""),
       name: String(g.name ?? g.title ?? "Gift"),
       iconUrl: (g.iconUrl ?? g.icon ?? g.imageUrl) as string | undefined,
-      price: Number(g.price ?? g.cost ?? g.coinPrice ?? 0) || 0,
+      price: Number(g.coinPrice ?? g.price ?? g.cost ?? 0) || 0,
     }))
     .filter((g) => g.id);
 }

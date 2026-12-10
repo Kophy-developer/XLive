@@ -179,7 +179,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            totalCash > 0 ? '≈ $currency ${totalCash.toStringAsFixed(2)}' : 'Coins earned',
+            totalCash > 0 ? '≈ $currency ${totalCash.toStringAsFixed(2)}' : (sent ? 'Coins spent' : 'Coins earned'),
             style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 14),

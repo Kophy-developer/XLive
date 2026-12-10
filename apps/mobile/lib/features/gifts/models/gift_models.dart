@@ -24,8 +24,8 @@ class GiftCatalogItem {
       id: ApiJson.pickString(json, ['id', '_id', 'giftId']) ?? '',
       name: ApiJson.pickString(json, ['name', 'title']) ?? 'Gift',
       iconUrl: ApiJson.pickString(json, ['iconUrl', 'icon', 'imageUrl']),
-      price: ApiJson.pickInt(json, ['price', 'cost', 'coinPrice']),
-      cashValue: ApiJson.pickInt(json, ['cashValue', 'payout', 'hostValue']),
+      price: ApiJson.pickInt(json, ['coinPrice', 'price', 'cost']),
+      cashValue: ApiJson.pickInt(json, ['coinCashValue', 'cashValue', 'payout', 'hostValue']),
       animationUrl: ApiJson.pickString(json, ['animationUrl', 'animation']),
       active: !ApiJson.boolValue(json['inactive']) && (json['active'] == null || ApiJson.boolValue(json['active'])),
     );
@@ -99,7 +99,7 @@ class ReceivedGift {
           ? ApiJson.pickString(json, ['iconUrl', 'icon', 'imageUrl'])
           : ApiJson.pickString(gift, ['iconUrl', 'icon', 'imageUrl']),
       quantity: ApiJson.pickInt(json, ['quantity', 'count'], fallback: 1),
-      value: ApiJson.pickInt(json, ['value', 'points', 'coins', 'amount', 'amountPaid', 'amountCredited', 'cashValue']),
+      value: ApiJson.pickInt(json, ['coinValue', 'coinAmount', 'coinPrice', 'coinCashValue', 'coins', 'points', 'value', 'amount', 'amountPaid', 'amountCredited', 'cashValue']),
       cashValue: _toDouble(json, ['cashValue', 'usdValue', 'cash', 'payout', 'value']),
       senderId: ApiJson.pickString(json, sent ? ['recipientId', 'toUserId', 'receiverId'] : ['senderId', 'fromUserId']) ??
           (sender == null ? null : ApiJson.pickString(sender, ['id', '_id', 'userId'])),
@@ -182,7 +182,7 @@ class GiftSendResult {
       giftId: ApiJson.pickString(data, ['giftId', 'id']),
       streamId: ApiJson.pickString(data, ['streamId']),
       quantity: ApiJson.pickInt(data, ['quantity'], fallback: 1),
-      senderBalance: ApiJson.pickInt(data, ['senderBalance', 'balance', 'walletBalance']),
+      senderBalance: ApiJson.pickInt(data, ['senderCoinBalance', 'coinBalance', 'senderBalance', 'balance', 'walletBalance']),
     );
   }
 }

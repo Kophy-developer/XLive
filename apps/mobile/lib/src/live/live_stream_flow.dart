@@ -2200,7 +2200,7 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
     final qty = int.tryParse('${data['quantity'] ?? event['quantity'] ?? 1}') ?? 1;
     var unitCoins = 0;
     if (giftObj is Map) {
-      unitCoins = int.tryParse('${giftObj['price'] ?? giftObj['cost'] ?? giftObj['coinPrice'] ?? giftObj['points'] ?? 0}') ?? 0;
+      unitCoins = int.tryParse('${giftObj['coinPrice'] ?? giftObj['price'] ?? giftObj['cost'] ?? giftObj['points'] ?? 0}') ?? 0;
     }
     if (unitCoins <= 0 && giftId != null && giftId.isNotEmpty) {
       for (final item in _giftCatalog) {
