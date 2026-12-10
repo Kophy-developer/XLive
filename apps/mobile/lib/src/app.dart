@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../core/navigation/app_navigator.dart';
 import '../core/network/api_client.dart';
 import '../core/media/media_url_cache.dart';
@@ -365,7 +366,27 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware, WidgetsBinding
     if (AuthSession.instance.isSignedIn) {
       AuthSession.instance.refreshWallet();
       AuthSession.instance.refreshUnread();
+      unawaited(_ensureCorePermissions());
     }
+  }
+
+  static bool _permissionsRequestedThisSession = false;
+
+  Future<void> _ensureCorePermissions() async {
+    if (_permissionsRequestedThisSession) return;
+    _permissionsRequestedThisSession = true;
+    try {
+      final toRequest = <Permission>[];
+      for (final perm in const [Permission.microphone, Permission.camera, Permission.notification]) {
+        final status = await perm.status;
+        if (!status.isGranted && !status.isPermanentlyDenied) {
+          toRequest.add(perm);
+        }
+      }
+      if (toRequest.isNotEmpty) {
+        await toRequest.request();
+      }
+    } catch (_) {}
   }
 
   @override

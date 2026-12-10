@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -80,6 +81,13 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
     if (_busyRecording) return;
     setState(() => _busyRecording = true);
     try {
+      final micStatus = await Permission.microphone.request();
+      if (!micStatus.isGranted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Microphone access required')));
+        }
+        return;
+      }
       final recorder = AudioRecorder();
       final hasPerm = await recorder.hasPermission();
       if (!hasPerm) {

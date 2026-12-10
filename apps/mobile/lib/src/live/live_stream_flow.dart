@@ -1804,6 +1804,7 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
       final raw = event['viewers'] ?? event['users'] ?? event['items'];
       if (raw is! List || !mounted) return;
       final count = _parseViewerCount(event) ?? raw.length;
+      final hostId = _stream?.hostId ?? (_isHost ? AuthSession.instance.user?.id : null);
       setState(() {
         if (count > _viewerCount) _viewerCount = count;
         _viewers
@@ -1823,7 +1824,7 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
                 muted: muted,
                 talkBack: talkBack,
               );
-            }).where((v) => v.id.isNotEmpty),
+            }).where((v) => v.id.isNotEmpty && (hostId == null || hostId.isEmpty || v.id != hostId)),
           );
       });
     });

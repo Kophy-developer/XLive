@@ -175,17 +175,22 @@ function parseChatMessage(d: unknown, streamId: string): LiveChatMessage | null 
       ? nested.sender
       : {}
   ) as Record<string, unknown>;
+  const rawUsername = String(
+    nested.username ?? user.username ?? ""
+  ).trim();
+  const displayFallback = String(
+    nested.userName ??
+      nested.senderName ??
+      user.displayName ??
+      "Viewer"
+  ).trim();
+  const formattedName = rawUsername
+    ? (rawUsername.startsWith("@") ? rawUsername : `@${rawUsername}`)
+    : displayFallback;
   return {
     content,
     userId: String(nested.userId ?? nested.senderId ?? user.id ?? user._id ?? ""),
-    userName: String(
-      nested.userName ??
-        nested.senderName ??
-        nested.username ??
-        user.username ??
-        user.displayName ??
-        "Viewer"
-    ),
+    userName: formattedName || "Viewer",
     mediaUrl: mediaUrl || undefined,
     mediaType: nested.mediaType ? String(nested.mediaType) : undefined,
     fileName: String(nested.fileName ?? nested.filename ?? "") || undefined,
@@ -193,7 +198,7 @@ function parseChatMessage(d: unknown, streamId: string): LiveChatMessage | null 
 }
 
 function chatMessageKey(m: LiveChatMessage) {
-  return `${m.userId || ""}|${m.userName || ""}|${m.content}|${m.mediaUrl || ""}`;
+  return `${m.userId || ""}|${m.content}|${m.mediaUrl || ""}`;
 }
 
 function mergeChatHistory(history: LiveChatMessage[], live: LiveChatMessage[]) {
@@ -1002,7 +1007,8 @@ function LiveStreamContent() {
 
     const applyViewersList = (d: unknown) => {
       if (eventStreamId(d) && eventStreamId(d) !== streamId) return;
-      const rows = parseViewerRows(d);
+      const hostId = stream?.hostId ?? stream?.host?.id ?? (isHost ? me : "");
+      const rows = parseViewerRows(d).filter((r) => !hostId || r.id !== hostId);
       if (rows.length || Array.isArray((d as Record<string, unknown>)?.viewers)) {
         syncTalkBackSetsFromRows(rows);
         setViewers(mergeViewerFlags(rows));
