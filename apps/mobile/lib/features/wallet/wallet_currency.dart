@@ -1,13 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
 
 enum WalletDisplayCurrency { ngn, usd }
 
 const _storageKey = 'xlive_wallet_display_currency';
-const _fallbackUsdToNgn = 1500.0;
+const fixedUsdToNgnRate = 1500.0;
 
 class WalletCurrencyStore extends ChangeNotifier {
   WalletCurrencyStore._();
@@ -15,19 +12,14 @@ class WalletCurrencyStore extends ChangeNotifier {
 
   final _storage = const FlutterSecureStorage();
   WalletDisplayCurrency _currency = WalletDisplayCurrency.ngn;
-  double _usdToNgn = _fallbackUsdToNgn;
-  DateTime? _fetchedAt;
   bool _loaded = false;
 
   WalletDisplayCurrency get currency => _currency;
-  double get usdToNgn => _usdToNgn;
+  double get usdToNgn => fixedUsdToNgnRate;
   bool get isNgn => _currency == WalletDisplayCurrency.ngn;
 
   Future<void> ensureLoaded() async {
-    if (_loaded) {
-      await refreshRateIfStale();
-      return;
-    }
+    if (_loaded) return;
     _loaded = true;
     try {
       final raw = await _storage.read(key: _storageKey);
@@ -40,7 +32,6 @@ class WalletCurrencyStore extends ChangeNotifier {
       _currency = WalletDisplayCurrency.ngn;
     }
     notifyListeners();
-    await refreshRateIfStale(force: true);
   }
 
   Future<void> setCurrency(WalletDisplayCurrency next) async {
@@ -56,44 +47,10 @@ class WalletCurrencyStore extends ChangeNotifier {
     await setCurrency(isNgn ? WalletDisplayCurrency.usd : WalletDisplayCurrency.ngn);
   }
 
-  Future<void> refreshRateIfStale({bool force = false}) async {
-    final stale = _fetchedAt == null || DateTime.now().difference(_fetchedAt!).inMinutes >= 30;
-    if (!force && !stale) return;
-    final rate = await fetchUsdToNgnRate();
-    if (rate > 100) {
-      _usdToNgn = rate;
-      _fetchedAt = DateTime.now();
-      notifyListeners();
-    }
-  }
+  Future<void> refreshRateIfStale({bool force = false}) async {}
 }
 
-Future<double> fetchUsdToNgnRate() async {
-  final endpoints = <Uri>[
-    Uri.parse('https://open.er-api.com/v6/latest/USD'),
-    Uri.parse('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json'),
-  ];
-  for (final uri in endpoints) {
-    try {
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode < 200 || res.statusCode >= 300) continue;
-      final json = jsonDecode(res.body);
-      if (json is! Map) continue;
-      var rate = 0.0;
-      final rates = json['rates'];
-      if (rates is Map && rates['NGN'] != null) {
-        rate = (rates['NGN'] as num).toDouble();
-      } else {
-        final usd = json['usd'];
-        if (usd is Map && usd['ngn'] != null) {
-          rate = (usd['ngn'] as num).toDouble();
-        }
-      }
-      if (rate > 100) return rate;
-    } catch (_) {}
-  }
-  return _fallbackUsdToNgn;
-}
+Future<double> fetchUsdToNgnRate() async => fixedUsdToNgnRate;
 
 String formatWalletMoney(double amountUsd, WalletDisplayCurrency currency, double usdToNgn) {
   if (currency == WalletDisplayCurrency.usd) {

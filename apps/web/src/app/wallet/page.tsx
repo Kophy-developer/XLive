@@ -69,7 +69,7 @@ function CurrencySwitcher({
         $ USD
       </button>
       <span className="hidden pr-2 text-[10px] font-medium text-zinc-500 sm:inline">
-        1 USD ≈ ₦{Math.round(rate).toLocaleString()}
+        1 USD = ₦{Math.round(rate).toLocaleString()}
       </span>
     </div>
   );
@@ -359,7 +359,12 @@ function WalletContent() {
               {transactions.map((tx, idx) => {
                 const type = String(tx.type ?? tx.action ?? "credit");
                 const isCredit = type.includes("credit") || type.includes("fund") || type.includes("deposit");
-                const amountVal = Number(tx.amount ?? tx.coins ?? 0);
+                const coinRate = wallet?.coinRate ?? 100;
+                const explicitCoins = tx.coinAmount ?? tx.coins;
+                const amountVal =
+                  explicitCoins !== undefined && explicitCoins !== null
+                    ? Number(explicitCoins)
+                    : Math.round(Number(tx.amount ?? 0) * coinRate);
                 const desc = String(tx.description ?? tx.reason ?? (isCredit ? "Wallet Top up" : "Payment"));
                 const date = tx.createdAt ? new Date(String(tx.createdAt)).toLocaleDateString() : "";
 

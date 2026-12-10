@@ -8,9 +8,18 @@ export async function getWallet(): Promise<WalletInfo> {
   const data = (res && typeof res === "object" && "data" in res && res.data && typeof res.data === "object"
     ? res.data
     : res) as Record<string, unknown>;
+  const coinRate = typeof data?.coinRate === "number" && data.coinRate > 0 ? data.coinRate : 100;
+  const rawCoinBalance = data?.coinBalance ?? data?.coins;
+  const rawBalance = typeof data?.balance === "number" ? data.balance : Number(data?.balance ?? 0);
+  const coinBalance =
+    rawCoinBalance !== undefined && rawCoinBalance !== null
+      ? Number(rawCoinBalance)
+      : rawBalance;
   return {
-    balance: typeof data?.balance === "number" ? data.balance : Number(data?.balance ?? 0),
-    currency: typeof data?.currency === "string" ? data.currency : "NGN",
+    balance: Number.isFinite(coinBalance) ? coinBalance : 0,
+    coinBalance: Number.isFinite(coinBalance) ? coinBalance : 0,
+    coinRate,
+    currency: typeof data?.currency === "string" ? data.currency : "USD",
   };
 }
 

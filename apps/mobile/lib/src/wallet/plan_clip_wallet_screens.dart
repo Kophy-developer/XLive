@@ -1184,8 +1184,8 @@ class _XliveWalletScreenState extends State<XliveWalletScreen> with WidgetsBindi
                         const SizedBox(height: 4),
                         Text(
                           isNgn
-                              ? 'Prices in Naira. Switch to USD anytime. Live rate ≈ ₦${_currencyStore.usdToNgn.round()}/USD.'
-                              : 'Prices in US Dollars. Switch to Naira anytime. Live rate ≈ ₦${_currencyStore.usdToNgn.round()}/USD.',
+                              ? 'Prices in Naira. Switch to USD anytime. Rate: ₦${_currencyStore.usdToNgn.round()}/USD.'
+                              : 'Prices in US Dollars. Switch to Naira anytime. Rate: ₦${_currencyStore.usdToNgn.round()}/USD.',
                           style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600, height: 1.35),
                         ),
                         const SizedBox(height: 14),

@@ -18,9 +18,11 @@ class ForwardablePayload {
     this.content,
     this.mediaUrl,
     this.mediaType,
+    this.fileName,
     this.isImage = false,
     this.isVideo = false,
     this.isAudio = false,
+    this.isDocument = false,
   });
 
   factory ForwardablePayload.fromMessage(ChatMessage message) {
@@ -28,20 +30,32 @@ class ForwardablePayload {
       content: message.content,
       mediaUrl: message.mediaUrl,
       mediaType: message.mediaType,
+      fileName: message.fileName,
       isImage: message.isImage,
       isVideo: message.isVideo,
       isAudio: message.isAudio,
+      isDocument: message.isDocument,
     );
   }
 
   final String? content;
   final String? mediaUrl;
   final String? mediaType;
+  final String? fileName;
   final bool isImage;
   final bool isVideo;
   final bool isAudio;
+  final bool isDocument;
 
   bool get hasMedia => mediaUrl != null && mediaUrl!.trim().isNotEmpty;
+
+  String? get documentLabel {
+    final named = fileName?.trim();
+    if (named != null && named.isNotEmpty) return named;
+    final body = content?.trim();
+    if (body != null && body.isNotEmpty) return body;
+    return null;
+  }
 
   bool get canForward {
     final text = content?.trim() ?? '';
@@ -51,6 +65,7 @@ class ForwardablePayload {
   String get previewLabel {
     final text = content?.trim() ?? '';
     if (text.isNotEmpty) return text;
+    if (isDocument) return documentLabel ?? 'Document';
     if (isAudio) return 'Voice note';
     if (isVideo) return 'Video';
     if (isImage) return 'Photo';
@@ -253,11 +268,13 @@ class _ForwardMessageSheetState extends State<_ForwardMessageSheet> {
       }
       try {
         final filename = file.path.split(Platform.pathSeparator).last;
-        final mediaType = payload.isAudio
-            ? (payload.mediaType ?? 'voice')
-            : payload.isVideo
-                ? (payload.mediaType ?? 'video')
-                : (payload.mediaType ?? 'image');
+        final mediaType = payload.isDocument
+            ? 'document'
+            : payload.isAudio
+                ? (payload.mediaType ?? 'voice')
+                : payload.isVideo
+                    ? (payload.mediaType ?? 'video')
+                    : (payload.mediaType ?? 'image');
         await sendMedia(
           filePath: file.path,
           filename: filename.isEmpty ? 'forward.bin' : filename,
@@ -277,7 +294,20 @@ class _ForwardMessageSheetState extends State<_ForwardMessageSheet> {
   }
 
   Future<File?> _downloadMedia(String rawUrl) async {
-    final url = resolveMediaUrl(rawUrl);
+    if (isLocalMediaPath(rawUrl)) {
+      final localPath = rawUrl.startsWith('file://') ? Uri.parse(rawUrl).toFilePath() : rawUrl;
+      final local = File(localPath);
+      if (await local.exists()) return local;
+      return null;
+    }
+    final resourceType = widget.message.isDocument
+        ? 'document'
+        : widget.message.isVideo
+            ? 'video'
+            : widget.message.isAudio
+                ? null
+                : 'image';
+    final url = resolveMediaUrl(rawUrl, resourceType: resourceType);
     if (url.isEmpty) return null;
     try {
       final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 45));
@@ -287,7 +317,12 @@ class _ForwardMessageSheetState extends State<_ForwardMessageSheet> {
       var name = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'forward.bin';
       name = name.split('?').first;
       if (name.isEmpty || !name.contains('.')) {
-        if (widget.message.isAudio) {
+        final labeled = widget.message.documentLabel?.trim();
+        if (labeled != null && labeled.contains('.')) {
+          name = labeled;
+        } else if (widget.message.isDocument) {
+          name = 'document.bin';
+        } else if (widget.message.isAudio) {
           name = 'voice_note.m4a';
         } else if (widget.message.isVideo) {
           name = 'video.mp4';

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/media/media_url.dart';
 import '../../core/widgets/user_avatar.dart';
@@ -896,19 +897,44 @@ class ChatDocumentBubble extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context) async {
-    final resolved = resolveMediaUrl(url);
-    if (resolved.isEmpty) return;
-    final ext = _extension.toUpperCase();
-    if (['JPG', 'JPEG', 'PNG', 'WEBP', 'GIF'].contains(ext)) {
-      openChatImageViewer(context, resolved);
-      return;
-    }
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final ext = _extension.toUpperCase();
+
+    Future<void> shareLocal(File file) async {
+      if (!await file.exists()) {
+        throw StateError('File is no longer on this device');
+      }
+      await Share.shareXFiles([XFile(file.path)], text: _displayName);
+    }
+
     try {
-      final uri = Uri.parse(resolved);
-      final response = await http.get(uri);
+      if (isLocalMediaPath(url)) {
+        final localPath = url.startsWith('file://') ? Uri.parse(url).toFilePath() : url;
+        final local = File(localPath);
+        if (['JPG', 'JPEG', 'PNG', 'WEBP', 'GIF'].contains(ext)) {
+          openChatImageViewer(context, localPath);
+          return;
+        }
+        await shareLocal(local);
+        return;
+      }
+
+      final resolved = resolveMediaUrl(url, resourceType: 'document');
+      if (resolved.isEmpty) {
+        throw StateError('Missing document link');
+      }
+      if (['JPG', 'JPEG', 'PNG', 'WEBP', 'GIF'].contains(ext)) {
+        openChatImageViewer(context, resolved);
+        return;
+      }
+
+      final response = await http.get(Uri.parse(resolved));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw StateError('Download failed (${response.statusCode})');
+        throw StateError(
+          response.statusCode == 404
+              ? 'Document is not available on the server yet'
+              : 'Download failed (${response.statusCode})',
+        );
       }
       final docs = await getApplicationDocumentsDirectory();
       final folder = Directory('${docs.path}/Downloads');
@@ -932,13 +958,11 @@ class ChatDocumentBubble extends StatelessWidget {
       }
       await file.writeAsBytes(response.bodyBytes, flush: true);
       if (!context.mounted) return;
-      messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(
-        SnackBar(content: Text('Saved to Files › Xlive › Downloads/${file.uri.pathSegments.last}')),
-      );
-    } catch (_) {
+      await Share.shareXFiles([XFile(file.path)], text: _displayName);
+    } catch (e) {
       if (!context.mounted) return;
-      messenger?.showSnackBar(const SnackBar(content: Text('Could not save file')));
+      final detail = e is StateError ? e.message : 'Could not open document';
+      messenger?.showSnackBar(SnackBar(content: Text(detail)));
     }
   }
 

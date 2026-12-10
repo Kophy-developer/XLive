@@ -24,7 +24,12 @@ Map<String, String> buildChatUploadFields({
 }) {
   final fields = <String, String>{};
   final resolvedMediaType = inferChatUploadMediaType(filename, override: mediaType);
+  final name = filename.trim().isEmpty ? 'file.bin' : filename.trim();
   fields['mediaType'] = resolvedMediaType;
+  fields['type'] = resolvedMediaType;
+  fields['fileName'] = name;
+  fields['originalName'] = name;
+  fields['filename'] = name;
 
   final text = content?.trim() ?? '';
   if (text.isNotEmpty) {

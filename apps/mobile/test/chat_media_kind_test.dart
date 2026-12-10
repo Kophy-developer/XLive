@@ -41,12 +41,20 @@ void main() {
     expect(message.isImage, isTrue);
   });
 
-  test('image file extension wins over document-like type token', () {
+  test('image mime wins over document-like file type token', () {
     final kind = resolveChatMediaKind(
       pickChatMediaTypeCandidate(fileType: 'file', mimeType: 'image/jpeg'),
       'https://store.example.com/uploads/chats/u1/photo.jpg',
     );
     expect(kind, 'image');
+  });
+
+  test('explicit document type is not overridden by Cloudinary video path', () {
+    final kind = resolveChatMediaKind(
+      'document',
+      'https://res.cloudinary.com/demo/video/upload/v1/x-live/file.pdf',
+    );
+    expect(kind, 'document');
   });
 
   test('real host captioned chat image stays image', () {

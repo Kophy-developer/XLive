@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/live/live_now_store.dart';
 import '../../core/network/api_exception.dart';
@@ -64,6 +65,7 @@ class _DmChatScreenState extends State<DmChatScreen> {
   String? _highlightMessageId;
   List<ChatMessage> _messages = const [];
   final Set<String> _removedMessageIds = <String>{};
+  final Map<String, String> _localDocumentPaths = <String, String>{};
   final List<ChatPendingUpload> _pendingUploads = [];
   bool _loading = true;
   bool _peerBlocked = false;
@@ -93,8 +95,8 @@ class _DmChatScreenState extends State<DmChatScreen> {
     _loadPresence();
     unawaited(LiveNowStore.instance.refresh());
     _chatsRepo.markRead(widget.chatId).ignore();
-    _backgroundRefreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (mounted) {
+    _backgroundRefreshTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (mounted && !XLiveSocketClient.instance.isConnected) {
         _loadMessages();
       }
     });
@@ -256,7 +258,7 @@ class _DmChatScreenState extends State<DmChatScreen> {
       final visible = unique.where((m) => !_removedMessageIds.contains(m.id)).toList();
       _removedMessageIds.removeWhere((id) => !merged.any((m) => m.id == id));
       setState(() {
-        _messages = visible;
+        _messages = _withLocalDocumentPaths(visible);
         _loading = false;
         _error = null;
       });
@@ -543,11 +545,24 @@ class _DmChatScreenState extends State<DmChatScreen> {
       );
       if (!mounted) return;
       final resolved = (uploaded.mediaUrl == null || uploaded.mediaUrl!.isEmpty)
-          ? uploaded.copyWith(mediaUrl: picked.file.path, mediaType: 'document')
-          : uploaded;
+          ? uploaded.copyWith(
+              mediaUrl: picked.file.path,
+              mediaType: 'document',
+              fileName: filename,
+            )
+          : uploaded.copyWith(
+              mediaType: uploaded.mediaType ?? 'document',
+              fileName: uploaded.fileName ?? filename,
+            );
+      if (resolved.id.isNotEmpty) {
+        _localDocumentPaths[resolved.id] = picked.file.path;
+      }
       setState(() {
         _pendingUploads.removeWhere((u) => u.localId == localId);
-        _messages = [resolved, ..._messages.where((m) => m.id != resolved.id)];
+        _messages = [
+          resolved.copyWith(mediaUrl: picked.file.path, mediaType: 'document', fileName: filename),
+          ..._messages.where((m) => m.id != resolved.id),
+        ];
       });
     } catch (e) {
       if (!mounted) return;
@@ -555,6 +570,26 @@ class _DmChatScreenState extends State<DmChatScreen> {
       if (i >= 0) setState(() => _pendingUploads[i].failed = true);
       _handleChatError(e);
     }
+  }
+
+  List<ChatMessage> _withLocalDocumentPaths(List<ChatMessage> messages) {
+    if (_localDocumentPaths.isEmpty) return messages;
+    return messages.map((m) {
+      final local = _localDocumentPaths[m.id];
+      if (local == null) return m;
+      if (!File(local).existsSync()) {
+        _localDocumentPaths.remove(m.id);
+        return m;
+      }
+      return m.copyWith(mediaUrl: local, mediaType: m.mediaType ?? 'document');
+    }).toList();
+  }
+
+  String? _documentUrlFor(ChatMessage m) {
+    if (!m.hasMedia || !m.isDocument) return null;
+    final local = _localDocumentPaths[m.id];
+    if (local != null && File(local).existsSync()) return local;
+    return m.mediaUrl;
   }
 
   Future<void> _startMediaUpload(ChatMediaComposeResult composed) async {
@@ -647,6 +682,16 @@ class _DmChatScreenState extends State<DmChatScreen> {
     });
     if (upload.isVoice) {
       await _sendVoice(upload.path, upload.durationSeconds ?? 0);
+      return;
+    }
+    if (upload.isDocument) {
+      await _startDocumentUpload(
+        PickedGalleryMedia(
+          file: XFile(upload.path, name: upload.caption ?? upload.path.split(Platform.pathSeparator).last),
+          isVideo: false,
+          isDocument: true,
+        ),
+      );
       return;
     }
     await _startMediaUpload(
@@ -910,8 +955,8 @@ class _DmChatScreenState extends State<DmChatScreen> {
                                             ? resolveMediaUrl(m.mediaUrl, resourceType: 'video')
                                             : null,
                                         audioUrl: m.hasMedia && m.isAudio ? resolveMediaUrl(m.mediaUrl) : null,
-                                        documentUrl: !row.isAlbum && m.hasMedia && m.isDocument ? resolveMediaUrl(m.mediaUrl) : null,
-                                        documentName: m.content,
+                                        documentUrl: !row.isAlbum ? _documentUrlFor(m) : null,
+                                        documentName: m.documentLabel,
                                         isSticker: m.isSticker,
                                         reactions: m.reactions,
                                         onReactionTap: (e) => _toggleReaction(m, e),
@@ -931,8 +976,8 @@ class _DmChatScreenState extends State<DmChatScreen> {
                                             ? resolveMediaUrl(m.mediaUrl, resourceType: 'video')
                                             : null,
                                         audioUrl: m.hasMedia && m.isAudio ? resolveMediaUrl(m.mediaUrl) : null,
-                                        documentUrl: !row.isAlbum && m.hasMedia && m.isDocument ? resolveMediaUrl(m.mediaUrl) : null,
-                                        documentName: m.content,
+                                        documentUrl: !row.isAlbum ? _documentUrlFor(m) : null,
+                                        documentName: m.documentLabel,
                                         isSticker: m.isSticker,
                                         reactions: m.reactions,
                                         onReactionTap: (e) => _toggleReaction(m, e),

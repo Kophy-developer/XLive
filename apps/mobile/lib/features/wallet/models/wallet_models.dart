@@ -3,18 +3,22 @@ import '../../../core/network/api_json.dart';
 class WalletInfo {
   const WalletInfo({
     this.balance = 0,
+    this.coinRate = 100,
     this.currency = 'USD',
     this.pendingBalance = 0,
   });
 
   final int balance;
+  final int coinRate;
   final String currency;
   final int pendingBalance;
 
   factory WalletInfo.fromJson(Map<String, dynamic> json) {
     final data = ApiJson.dataMap(json);
+    final rate = ApiJson.pickInt(data, ['coinRate']);
     return WalletInfo(
-      balance: ApiJson.pickInt(data, ['balance', 'coinBalance', 'coins', 'availableBalance']),
+      balance: ApiJson.pickInt(data, ['coinBalance', 'coins', 'balance', 'availableBalance']),
+      coinRate: rate > 0 ? rate : 100,
       currency: ApiJson.pickString(data, ['currency']) ?? 'USD',
       pendingBalance: ApiJson.pickInt(data, ['pendingBalance', 'pending']),
     );
@@ -48,10 +52,16 @@ class WalletTransaction {
   }
 
   factory WalletTransaction.fromJson(Map<String, dynamic> json) {
+    final explicitCoins = ApiJson.pickInt(json, ['coinAmount', 'coins']);
+    final rawVal = json['amount'] ?? json['value'];
+    final rawAmount = rawVal is num ? rawVal.toDouble() : double.tryParse(rawVal?.toString() ?? '') ?? 0.0;
+    final coinRate = ApiJson.pickInt(json, ['coinRate']);
+    final rate = coinRate > 0 ? coinRate : 100;
+    final resolvedCoins = explicitCoins != 0 ? explicitCoins : (rawAmount * rate).round();
     return WalletTransaction(
       id: ApiJson.pickString(json, ['id', '_id']) ?? '',
       type: ApiJson.pickString(json, ['type', 'kind', 'action']),
-      amount: ApiJson.pickInt(json, ['amount', 'coins', 'value']),
+      amount: resolvedCoins,
       description: ApiJson.pickString(json, ['description', 'label', 'note', 'reason']),
       createdAt: DateTime.tryParse(ApiJson.pickString(json, ['createdAt', 'timestamp']) ?? ''),
     );

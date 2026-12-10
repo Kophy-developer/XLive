@@ -136,6 +136,7 @@ class ChatMessage {
     this.isMine = false,
     this.mediaUrl,
     this.mediaType,
+    this.fileName,
     this.reactions = const [],
     this.editedAt,
     this.replyToMessageId,
@@ -153,11 +154,20 @@ class ChatMessage {
   final bool isMine;
   final String? mediaUrl;
   final String? mediaType;
+  final String? fileName;
   final List<MessageReaction> reactions;
   final DateTime? editedAt;
   final String? replyToMessageId;
   final String? replyToContent;
   final String? replyToSenderName;
+
+  String? get documentLabel {
+    final named = fileName?.trim();
+    if (named != null && named.isNotEmpty) return named;
+    final body = content?.trim();
+    if (body != null && body.isNotEmpty) return body;
+    return null;
+  }
 
   bool get isEdited => editedAt != null;
 
@@ -178,6 +188,7 @@ class ChatMessage {
     DateTime? editedAt,
     String? mediaUrl,
     String? mediaType,
+    String? fileName,
     String? replyToSenderName,
   }) {
     return ChatMessage(
@@ -191,6 +202,7 @@ class ChatMessage {
       isMine: isMine,
       mediaUrl: mediaUrl ?? this.mediaUrl,
       mediaType: mediaType ?? this.mediaType,
+      fileName: fileName ?? this.fileName,
       reactions: reactions ?? this.reactions,
       editedAt: editedAt ?? this.editedAt,
       replyToMessageId: replyToMessageId,
@@ -307,6 +319,10 @@ class ChatMessage {
       ),
       mediaUrl,
     );
+    final fileName = ApiJson.pickString(payload, ['fileName', 'originalName', 'filename', 'name']) ??
+        ApiJson.pickString(json, ['fileName', 'originalName', 'filename', 'name']) ??
+        (attachment != null ? ApiJson.pickString(attachment, ['fileName', 'originalName', 'filename', 'name']) : null) ??
+        (firstAttachment != null ? ApiJson.pickString(firstAttachment, ['fileName', 'originalName', 'filename', 'name']) : null);
     return ChatMessage(
       id: ApiJson.pickString(payload, ['id', '_id']) ?? ApiJson.pickString(json, ['id', '_id']) ?? '',
       chatId: chatId ?? ApiJson.pickString(payload, ['chatId']) ?? ApiJson.pickString(json, ['chatId']) ?? '',
@@ -326,6 +342,7 @@ class ChatMessage {
       isMine: currentUserId != null && senderId == currentUserId,
       mediaUrl: mediaUrl,
       mediaType: mediaType,
+      fileName: fileName,
       reactions: parseReactions(payload['reactions'] ?? json['reactions'], currentUserId),
       editedAt: ChatThread._parseDate(ApiJson.pickString(payload, ['editedAt']) ?? ApiJson.pickString(json, ['editedAt'])),
       replyToMessageId: replyToMessageId,

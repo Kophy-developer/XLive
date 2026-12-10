@@ -486,6 +486,10 @@ class ApiClient {
     if (lower.endsWith('.docx')) return MediaType('application', 'vnd.openxmlformats-officedocument.wordprocessingml.document');
     if (lower.endsWith('.xls')) return MediaType('application', 'vnd.ms-excel');
     if (lower.endsWith('.xlsx')) return MediaType('application', 'vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    if (lower.endsWith('.ppt')) return MediaType('application', 'vnd.ms-powerpoint');
+    if (lower.endsWith('.pptx')) {
+      return MediaType('application', 'vnd.openxmlformats-officedocument.presentationml.presentation');
+    }
     if (lower.endsWith('.txt')) return MediaType('text', 'plain');
     if (lower.endsWith('.csv')) return MediaType('text', 'csv');
     if (lower.endsWith('.zip')) return MediaType('application', 'zip');

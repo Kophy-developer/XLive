@@ -469,7 +469,7 @@ export function MediaReelViewer({ initialId }: { initialId: string }) {
     queryKey: ["media-comments", itemTargetType, item?.id],
     queryFn: () => listAllComments(itemTargetType, item!.id),
     enabled: Boolean(item?.id),
-    refetchInterval: commentsOpen ? 3000 : false,
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
@@ -1260,8 +1260,7 @@ function CommentsPanel({
   const query = useQuery({
     queryKey: ["media-comments", targetType, item.id],
     queryFn: () => listAllComments(targetType, item.id),
-    refetchInterval: 3000,
-    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 
   const comments = query.data?.comments ?? [];

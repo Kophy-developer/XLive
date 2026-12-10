@@ -156,65 +156,67 @@ class _SignInScreenState extends State<SignInScreen> {
             ),
             const SizedBox(height: 24),
             Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_usernameMode) ...[
-                      TextField(
-                        controller: _usernameCtrl,
-                        textCapitalization: TextCapitalization.none,
-                        autocorrect: false,
-                        decoration: authInputDecoration(hintText: 'Username or phone number'),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _passwordCtrl,
-                        obscureText: _obscure,
-                        decoration: authInputDecoration(hintText: 'Password').copyWith(
-                          suffixIcon: IconButton(
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                            icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AuthColors.grey, size: 22),
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      TextField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: authInputDecoration(hintText: 'Email address'),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _passwordCtrl,
-                        obscureText: _obscure,
-                        decoration: authInputDecoration(hintText: 'Password').copyWith(
-                          suffixIcon: IconButton(
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                            icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AuthColors.grey, size: 22),
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-                    Center(
-                      child: GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, '/auth/forgot-password'),
-                        child: const Text(
-                          'Forgot Password',
-                          style: TextStyle(color: AuthColors.black, fontWeight: FontWeight.w700, fontSize: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_usernameMode) ...[
+                    TextField(
+                      controller: _usernameCtrl,
+                      textCapitalization: TextCapitalization.none,
+                      autocorrect: false,
+                      decoration: authInputDecoration(hintText: 'Username or phone number'),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscure,
+                      decoration: authInputDecoration(hintText: 'Password').copyWith(
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AuthColors.grey, size: 22),
                         ),
                       ),
                     ),
-                    const Spacer(),
-                    AuthPurpleButton(
-                      label: _submitting ? 'Signing in…' : 'Sign in',
-                      onPressed: _submitting ? null : _submit,
+                  ] else ...[
+                    TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: authInputDecoration(hintText: 'Email address'),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscure,
+                      decoration: authInputDecoration(hintText: 'Password').copyWith(
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AuthColors.grey, size: 22),
+                        ),
+                      ),
+                    ),
                   ],
-                ),
+                  const SizedBox(height: 18),
+                  Center(
+                    child: GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, '/auth/forgot-password'),
+                      child: const Text(
+                        'Forgot Password',
+                        style: TextStyle(color: AuthColors.black, fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                    ),
+                  ),
+                ],
               ),
+            ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+              child: AuthPurpleButton(
+                label: _submitting ? 'Signing in…' : 'Sign in',
+                onPressed: _submitting ? null : _submit,
+              ),
+            ),
           ],
         ),
         ),

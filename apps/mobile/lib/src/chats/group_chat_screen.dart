@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/network/api_friendly_messages.dart';
 import '../../core/media/media_url.dart';
@@ -71,6 +72,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
   final _scrollController = ScrollController();
   late List<GroupThreadMessage> _messages;
   List<ChatMessage> _apiMessages = const [];
+  final Map<String, String> _localDocumentPaths = <String, String>{};
   final List<ChatPendingUpload> _pendingUploads = [];
   final Map<String, String> _translations = {};
   final Map<String, GlobalKey> _messageKeys = {};
@@ -119,8 +121,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
       unawaited(_loadMemberAvatars());
       _setupGroupCallListeners();
       _groupsRepo.markGroupRead(widget.groupId!).ignore();
-      _messagePollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (mounted && _useApi) {
+      _messagePollTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+        if (mounted && _useApi && !XLiveSocketClient.instance.isConnected) {
           _loadApiMessages();
         }
       });
@@ -317,10 +319,11 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
       final shouldScroll = !_messagesReady ||
           (_scrollController.hasClients &&
               _scrollController.position.maxScrollExtent - _scrollController.position.pixels < 220);
+      final withLocal = _withLocalDocumentPaths(visible);
       setState(() {
         _historyHidden = since != null;
-        _apiMessages = visible.reversed.toList();
-        _messages = visible.map(_mapApiMessage).toList().reversed.toList();
+        _apiMessages = withLocal.reversed.toList();
+        _messages = withLocal.map(_mapApiMessage).toList().reversed.toList();
         _loadingMessages = false;
         _messagesReady = true;
       });
@@ -823,9 +826,39 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
       await _sendVoiceGroup(upload.path, upload.durationSeconds ?? 0);
       return;
     }
+    if (upload.isDocument) {
+      await _startGroupDocumentUpload(
+        PickedGalleryMedia(
+          file: XFile(upload.path, name: upload.caption ?? upload.path.split(Platform.pathSeparator).last),
+          isVideo: false,
+          isDocument: true,
+        ),
+      );
+      return;
+    }
     await _startGroupMediaUpload(
       ChatMediaComposeResult(path: upload.path, isVideo: upload.isVideo, caption: upload.caption),
     );
+  }
+
+  List<ChatMessage> _withLocalDocumentPaths(List<ChatMessage> messages) {
+    if (_localDocumentPaths.isEmpty) return messages;
+    return messages.map((m) {
+      final local = _localDocumentPaths[m.id];
+      if (local == null) return m;
+      if (!File(local).existsSync()) {
+        _localDocumentPaths.remove(m.id);
+        return m;
+      }
+      return m.copyWith(mediaUrl: local, mediaType: m.mediaType ?? 'document');
+    }).toList();
+  }
+
+  String? _documentUrlFor(ChatMessage m) {
+    if (!m.hasMedia || !m.isDocument) return null;
+    final local = _localDocumentPaths[m.id];
+    if (local != null && File(local).existsSync()) return local;
+    return m.mediaUrl;
   }
 
   Future<void> _attachGroup() async {
@@ -910,11 +943,26 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
       );
       if (!mounted) return;
       final resolved = (uploaded.mediaUrl == null || uploaded.mediaUrl!.isEmpty)
-          ? uploaded.copyWith(mediaUrl: picked.file.path, mediaType: 'document')
-          : uploaded;
+          ? uploaded.copyWith(
+              mediaUrl: picked.file.path,
+              mediaType: 'document',
+              fileName: filename,
+            )
+          : uploaded.copyWith(
+              mediaType: uploaded.mediaType ?? 'document',
+              fileName: uploaded.fileName ?? filename,
+            );
+      if (resolved.id.isNotEmpty) {
+        _localDocumentPaths[resolved.id] = picked.file.path;
+      }
+      final localMessage = resolved.copyWith(
+        mediaUrl: picked.file.path,
+        mediaType: 'document',
+        fileName: filename,
+      );
       setState(() {
         _pendingUploads.removeWhere((u) => u.localId == localId);
-        _apiMessages = [..._apiMessages.where((m) => m.id != resolved.id), resolved];
+        _apiMessages = [..._apiMessages.where((m) => m.id != resolved.id), localMessage];
       });
       _scrollToBottom();
     } catch (e) {
@@ -1075,8 +1123,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
                       ? resolveMediaUrl(m.mediaUrl, resourceType: 'video')
                       : null,
                   audioUrl: m.hasMedia && m.isAudio ? resolveMediaUrl(m.mediaUrl) : null,
-                  documentUrl: !row.isAlbum && m.hasMedia && m.isDocument ? resolveMediaUrl(m.mediaUrl) : null,
-                  documentName: m.content,
+                  documentUrl: !row.isAlbum ? _documentUrlFor(m) : null,
+                  documentName: m.documentLabel,
                   isSticker: m.isSticker,
                   reactions: m.reactions,
                   onReactionTap: (e) => _toggleApiReaction(m, e),
@@ -1098,8 +1146,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> with WidgetsBindingOb
                       ? resolveMediaUrl(m.mediaUrl, resourceType: 'video')
                       : null,
                   audioUrl: m.hasMedia && m.isAudio ? resolveMediaUrl(m.mediaUrl) : null,
-                  documentUrl: !row.isAlbum && m.hasMedia && m.isDocument ? resolveMediaUrl(m.mediaUrl) : null,
-                  documentName: m.content,
+                  documentUrl: !row.isAlbum ? _documentUrlFor(m) : null,
+                  documentName: m.documentLabel,
                   isSticker: m.isSticker,
                   reactions: m.reactions,
                   onReactionTap: (e) => _toggleApiReaction(m, e),

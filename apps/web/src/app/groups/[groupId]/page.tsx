@@ -22,9 +22,10 @@ import {
   uploadGroupChatMessage,
 } from "@/lib/api/chats";
 import { emitGroupCallJoin, emitGroupCallStart, onSocketEvent, socketEvents } from "@/lib/socket";
+import { useSocketFallbackPoll } from "@/lib/socket-fallback";
 import { useAuthStore, useCallStore } from "@/lib/stores";
 import type { ChatMessage } from "@/lib/types";
-import { cloudinaryUrl, cn, handleLabel, playbackVideoUrl, publicHandle } from "@/lib/utils";
+import { cloudinaryUrl, cn, handleLabel, originalMediaUrl, playbackVideoUrl, publicHandle } from "@/lib/utils";
 import {
   chatDocumentLabel,
   chatImageUrls,
@@ -165,10 +166,12 @@ function GroupChatContent() {
   const { data, isLoading, refetch: refetchMessages } = useQuery({
     queryKey: ["group-messages", groupId],
     queryFn: () => getGroupMessages(groupId),
-    refetchInterval: 3000,
-    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
+
+  useSocketFallbackPoll(() => {
+    void refetchMessages();
+  }, { enabled: Boolean(groupId) });
 
   const groupName = queryName || group?.name || "Group Chat";
   const groupAvatarUrl = queryAvatar || group?.avatarUrl;
@@ -199,7 +202,6 @@ function GroupChatContent() {
         if (!msg.chatId || msg.chatId === groupId) {
           setMessages((prev) => mergeMessageList(prev, [msg]));
           scrollToBottomIfNear(msg.senderId === currentUserId);
-          refetchMessages();
         }
       })();
     });
@@ -213,7 +215,6 @@ function GroupChatContent() {
               isSameMessage(m, msg) ? { ...m, ...msg, editedAt: msg.editedAt || new Date().toISOString() } : m
             )
           );
-          refetchMessages();
         }
       })();
     });
@@ -643,7 +644,7 @@ function GroupChatContent() {
 
                       {hasMedia && isDoc && (
                         <a
-                          href={m.mediaUrl}
+                          href={originalMediaUrl(m.mediaUrl) || m.mediaUrl || undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                           download

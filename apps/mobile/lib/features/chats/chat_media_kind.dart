@@ -53,20 +53,11 @@ bool looksLikeChatAudioUrl(String? url) {
 
 String? resolveChatMediaKind(String? mediaType, String? mediaUrl) {
   final fromType = canonicalizeChatMediaToken(mediaType);
-  if (looksLikeChatImageUrl(mediaUrl)) {
-    if (fromType == null || fromType == 'image' || fromType == 'sticker' || fromType == 'document') {
-      return fromType == 'sticker' ? 'sticker' : 'image';
-    }
-  }
-  if (looksLikeChatVideoUrl(mediaUrl)) {
-    if (fromType == null || fromType == 'video' || fromType == 'document') return 'video';
-  }
-  if (looksLikeChatAudioUrl(mediaUrl)) {
-    if (fromType == null || fromType == 'audio' || fromType == 'voice' || fromType == 'document') {
-      return fromType == 'audio' ? 'audio' : 'voice';
-    }
-  }
+  if (fromType == 'document') return 'document';
   if (fromType != null) return fromType;
+  if (looksLikeChatImageUrl(mediaUrl)) return 'image';
+  if (looksLikeChatVideoUrl(mediaUrl)) return 'video';
+  if (looksLikeChatAudioUrl(mediaUrl)) return 'voice';
   if ((mediaUrl ?? '').trim().isNotEmpty) return 'document';
   return null;
 }

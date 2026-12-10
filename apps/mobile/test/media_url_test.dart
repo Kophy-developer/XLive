@@ -35,6 +35,23 @@ void main() {
     expect(playbackVideoUrl(other), other);
   });
 
+  test('document and host chat paths are not rewritten to Cloudinary video', () {
+    const absolute =
+        'https://xlive-app-bcqre.ondigitalocean.app/uploads/chats/6a39/report.pdf';
+    expect(resolveMediaUrl(absolute, resourceType: 'document'), absolute);
+    expect(
+      resolveMediaUrl('/uploads/chats/6a39/report.pdf', resourceType: 'document'),
+      'https://xlive-app-bcqre.ondigitalocean.app/uploads/chats/6a39/report.pdf',
+    );
+    expect(
+      resolveMediaUrl('uploads/chats/6a39/report.pdf'),
+      'https://xlive-app-bcqre.ondigitalocean.app/uploads/chats/6a39/report.pdf',
+    );
+    const local = '/var/mobile/Containers/Data/Application/tmp/Report.pdf';
+    expect(isLocalMediaPath(local), isTrue);
+    expect(resolveMediaUrl(local, resourceType: 'document'), local);
+  });
+
   test('signed Cloudinary URLs are not rewritten', () {
     const signed =
         'https://res.cloudinary.com/dnof89azc/image/upload/s--vGFBuVeq--/v1/x-live/posts/abc/file.mp4?_a=BAMAK';

@@ -155,6 +155,8 @@ export type GroupSummary = {
 
 export type WalletInfo = {
   balance: number;
+  coinBalance?: number;
+  coinRate?: number;
   currency: string;
 };
 

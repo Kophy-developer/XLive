@@ -22,10 +22,11 @@ import {
 } from "@/lib/api/chats";
 import { getUserPresence } from "@/lib/api/feed";
 import { emitDmCallStart, onSocketEvent, socketEvents } from "@/lib/socket";
+import { useSocketFallbackPoll } from "@/lib/socket-fallback";
 import { parsePresence, type PresenceInfo } from "@/lib/presence";
 import { useAuthStore, useCallStore } from "@/lib/stores";
 import type { ChatMessage } from "@/lib/types";
-import { cloudinaryUrl, cn, handleLabel, playbackVideoUrl } from "@/lib/utils";
+import { cloudinaryUrl, cn, handleLabel, originalMediaUrl, playbackVideoUrl } from "@/lib/utils";
 import {
   chatDocumentLabel,
   chatImageUrls,
@@ -162,10 +163,12 @@ function ChatThreadContent() {
   const { data, isLoading, refetch: refetchMessages } = useQuery({
     queryKey: ["messages", chatId],
     queryFn: () => getMessages(chatId),
-    refetchInterval: 3000,
-    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
+
+  useSocketFallbackPoll(() => {
+    void refetchMessages();
+  }, { enabled: Boolean(chatId) });
 
   const { data: chatsData } = useQuery({
     queryKey: ["chats"],
@@ -215,7 +218,6 @@ function ChatThreadContent() {
       if (!msg.chatId || msg.chatId === chatId) {
         setMessages((prev) => mergeMessageList(prev, [msg]));
         scrollToBottomIfNear(msg.senderId === currentUserId);
-        refetchMessages();
         markChatRead(chatId).catch(() => {});
       }
     });
@@ -228,7 +230,6 @@ function ChatThreadContent() {
             isSameMessage(m, msg) ? { ...m, ...msg, editedAt: msg.editedAt || new Date().toISOString() } : m
           )
         );
-        refetchMessages();
       }
     });
 
@@ -242,7 +243,6 @@ function ChatThreadContent() {
             prev.filter((m) => m.id !== deletedId && (m as unknown as Record<string, unknown>)._id !== deletedId)
           );
         }
-        refetchMessages();
       }
     });
 
@@ -666,7 +666,7 @@ function ChatThreadContent() {
 
                       {hasMedia && isDoc && (
                         <a
-                          href={m.mediaUrl}
+                          href={originalMediaUrl(m.mediaUrl) || m.mediaUrl || undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                           download

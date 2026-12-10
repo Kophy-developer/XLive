@@ -32,6 +32,26 @@ function formatTimeAgo(dateStr?: string) {
   return `${diffDays}d`;
 }
 
+function formatNotificationBody(n: NotificationItem): string {
+  const raw = n.body ?? "";
+  const type = String(n.type || "").toLowerCase();
+  const title = String(n.title || "").toLowerCase();
+  if (!type.includes("wallet") && !title.includes("wallet")) return raw;
+  const d = (n.data ?? {}) as Record<string, unknown>;
+  const rate = typeof d.coinRate === "number" && d.coinRate > 0 ? d.coinRate : 100;
+  const match = raw.match(/\+?\$([\d.,]+)\s+added\.\s*Balance:\s*([\d.,]+)\s*USD/i);
+  if (match) {
+    const paidUsd = Number(match[1].replace(/,/g, ""));
+    const balUsd = Number(match[2].replace(/,/g, ""));
+    if (Number.isFinite(paidUsd) && Number.isFinite(balUsd)) {
+      const addedCoins = Math.round(paidUsd * rate);
+      const totalCoins = Math.round(balUsd * rate);
+      return `$${paidUsd.toFixed(2)} paid for ${addedCoins.toLocaleString()} coins. Balance: ${totalCoins.toLocaleString()} coins`;
+    }
+  }
+  return raw;
+}
+
 export default function NotificationsPage() {
   const router = useRouter();
   const setNotificationUnread = useAuthStore((s) => s.setNotificationUnread);
@@ -255,7 +275,7 @@ export default function NotificationsPage() {
                         </h4>
                         {n.body ? (
                           <p className="truncate text-xs text-zinc-400 mt-0.5">
-                            {n.body}
+                            {formatNotificationBody(n)}
                           </p>
                         ) : null}
                       </div>
