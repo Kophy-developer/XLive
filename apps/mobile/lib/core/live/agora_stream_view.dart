@@ -37,6 +37,7 @@ class AgoraStreamView extends StatefulWidget {
     this.controller,
     this.fallback,
     this.onSttChunk,
+    this.onHostAudioFrame,
     this.recordLocally = false,
     this.hostName,
     this.hostAvatarUrl,
@@ -53,6 +54,7 @@ class AgoraStreamView extends StatefulWidget {
   final AgoraStreamController? controller;
   final Widget? fallback;
   final ValueChanged<AgoraSttChunk>? onSttChunk;
+  final ValueChanged<Uint8List>? onHostAudioFrame;
   final bool recordLocally;
   final String? hostName;
   final String? hostAvatarUrl;
@@ -92,6 +94,7 @@ class _BroadcasterTileData {
 class AgoraStreamViewState extends State<AgoraStreamView> {
   RtcEngine? _engine;
   MediaRecorder? _mediaRecorder;
+  AudioFrameObserver? _audioFrameObserver;
   final List<int> _remoteUids = [];
   final Map<int, bool> _remoteVideoMuted = {};
   final Map<int, bool> _remoteAudioMuted = {};
@@ -488,6 +491,26 @@ class AgoraStreamViewState extends State<AgoraStreamView> {
         }
         widget.controller?.setCanFlipCamera(_videoDeviceCount > 1);
       }
+      if (widget.isHost && widget.onHostAudioFrame != null) {
+        try {
+          await engine.setRecordingAudioFrameParameters(
+            sampleRate: 16000,
+            channel: 1,
+            mode: RawAudioFrameOpModeType.rawAudioFrameOpModeReadOnly,
+            samplesPerCall: 1024,
+          );
+          final observer = AudioFrameObserver(
+            onRecordAudioFrame: (String channelId, AudioFrame audioFrame) {
+              final buf = audioFrame.buffer;
+              if (buf != null && buf.isNotEmpty) {
+                widget.onHostAudioFrame?.call(buf);
+              }
+            },
+          );
+          engine.getMediaEngine().registerAudioFrameObserver(observer);
+          _audioFrameObserver = observer;
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() => _engine = engine);
       await _startLocalRecording();
@@ -565,10 +588,17 @@ class AgoraStreamViewState extends State<AgoraStreamView> {
     widget.controller?.removeListener(_onControllerChanged);
     final recorder = _mediaRecorder;
     final engine = _engine;
+    final audioObserver = _audioFrameObserver;
     final sharing = _screenShareActive;
     _mediaRecorder = null;
     _engine = null;
+    _audioFrameObserver = null;
     _screenShareActive = false;
+    if (engine != null && audioObserver != null) {
+      try {
+        engine.getMediaEngine().unregisterAudioFrameObserver(audioObserver);
+      } catch (_) {}
+    }
     if (engine != null && sharing) {
       engine.stopScreenCapture().catchError((_) {});
     }

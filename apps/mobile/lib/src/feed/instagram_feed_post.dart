@@ -520,27 +520,40 @@ class _FeedMediaStageState extends State<_FeedMediaStage> {
       final media = await MediaUrlCache.fetch(item.targetType, item.id).timeout(const Duration(seconds: 15));
       final raw = media.url;
       if (raw == null || raw.isEmpty || !mounted || token != _prepareToken || !widget.shouldPlay) return;
-      final url = resolveMediaUrl(raw, resourceType: 'video');
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
-      await controller.initialize().timeout(const Duration(seconds: 25));
-      if (!mounted || token != _prepareToken || !widget.shouldPlay) {
-        await controller.dispose();
-        return;
+      final primary = resolveMediaUrl(raw, resourceType: 'video');
+      final fallback = fallbackCloudinaryUrl(raw, kind: 'video');
+      final candidates = <String>[
+        primary,
+        if (fallback.isNotEmpty && fallback != primary) fallback,
+      ];
+      for (final url in candidates) {
+        if (!mounted || token != _prepareToken || !widget.shouldPlay) return;
+        final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        try {
+          await controller.initialize().timeout(const Duration(seconds: 25));
+          if (!mounted || token != _prepareToken || !widget.shouldPlay) {
+            await controller.dispose();
+            return;
+          }
+          await controller.setLooping(true);
+          await controller.setVolume(FeedSoundStore.instance.volume);
+          await controller.play();
+          await _controller?.dispose();
+          if (!mounted || token != _prepareToken || !widget.shouldPlay) {
+            await controller.dispose();
+            return;
+          }
+          _controller = controller;
+          setState(() {
+            _playbackUrl = url;
+            _ready = true;
+            _muted = FeedSoundStore.instance.muted;
+          });
+          return;
+        } catch (_) {
+          await controller.dispose();
+        }
       }
-      await controller.setLooping(true);
-      await controller.setVolume(FeedSoundStore.instance.volume);
-      await controller.play();
-      await _controller?.dispose();
-      if (!mounted || token != _prepareToken || !widget.shouldPlay) {
-        await controller.dispose();
-        return;
-      }
-      _controller = controller;
-      setState(() {
-        _playbackUrl = url;
-        _ready = true;
-        _muted = FeedSoundStore.instance.muted;
-      });
     } catch (_) {}
   }
 

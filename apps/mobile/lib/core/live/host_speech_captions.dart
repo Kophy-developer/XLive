@@ -13,42 +13,75 @@ class HostSpeechCaptions {
   final SpeechToText _speech = SpeechToText();
   bool _wanted = false;
   bool _starting = false;
+  bool _initialized = false;
+  String _activeLocale = 'en_US';
+  String _activeSource = 'en';
+  DateTime? _lastResultAt;
+
+  String get activeLang => _activeSource;
+  DateTime? get lastResultAt => _lastResultAt;
 
   Future<void> start({String? lang}) async {
     _wanted = true;
+    final normalized = normalizeLiveLang(lang);
+    _activeSource = normalized.isEmpty ? 'en' : normalized;
+    _activeLocale = speechLocaleForLang(_activeSource);
     if (_starting) return;
     _starting = true;
-    final locale = speechLocaleForLang(lang);
-    final source = normalizeLiveLang(lang);
     try {
-      final ready = await _speech.initialize(
-        onStatus: (status) {
-          if (!_wanted) return;
-          if (status == 'done' || status == 'notListening') {
-            unawaited(_listen(locale: locale, source: source));
-          }
-        },
-        onError: (_) {
-          if (!_wanted) return;
-          unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () {
-            if (_wanted) unawaited(_listen(locale: locale, source: source));
-          }));
-        },
-      );
-      if (!ready || !_wanted) return;
-      await _listen(locale: locale, source: source);
+      if (!_initialized) {
+        final ready = await _speech.initialize(
+          onStatus: (status) {
+            if (!_wanted) return;
+            if (status == 'done' || status == 'notListening') {
+              unawaited(_listen());
+            }
+          },
+          onError: (_) {
+            if (!_wanted) return;
+            unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () {
+              if (_wanted) unawaited(_listen());
+            }));
+          },
+        );
+        if (!ready || !_wanted) return;
+        _initialized = true;
+      }
+      await _listen();
     } finally {
       _starting = false;
     }
   }
 
-  Future<void> _listen({required String locale, required String source}) async {
+  Future<void> switchLanguage(String? lang) async {
+    final normalized = normalizeLiveLang(lang);
+    final nextSource = normalized.isEmpty ? 'en' : normalized;
+    if (nextSource == _activeSource && _speech.isListening) return;
+    _activeSource = nextSource;
+    _activeLocale = speechLocaleForLang(_activeSource);
+    if (!_wanted) return;
+    try {
+      await _speech.stop();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (!_wanted) return;
+    if (!_initialized) {
+      await start(lang: _activeSource);
+      return;
+    }
+    await _listen();
+  }
+
+  Future<void> _listen() async {
     if (!_wanted || _speech.isListening) return;
+    final locale = _activeLocale;
+    final source = _activeSource;
     try {
       await _speech.listen(
         onResult: (result) {
           final text = result.recognizedWords.trim();
           if (text.isEmpty) return;
+          _lastResultAt = DateTime.now();
           onChunk(
             StreamTranscriptLine(
               segmentId: 'speech_${DateTime.now().millisecondsSinceEpoch}',

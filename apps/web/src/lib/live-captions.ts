@@ -123,16 +123,16 @@ function startHostGroqCaptions(options: {
     try {
       const form = new FormData();
       form.append("file", blob, `chunk-${Date.now()}.webm`);
-      form.append("language", sourceLang);
       const res = await fetch("/api/live/transcribe", { method: "POST", body: form });
       if (!res.ok) return;
-      const data = (await res.json()) as { text?: string };
+      const data = (await res.json()) as { text?: string; language?: string };
       const text = String(data.text || "").trim();
       if (!text || !active) return;
+      const detectedLang = normalizeLiveLang(data.language) || sourceLang;
       options.onChunk({
         text,
         isFinal: true,
-        sourceLang,
+        sourceLang: detectedLang,
         segmentId: `groq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       });
     } catch {

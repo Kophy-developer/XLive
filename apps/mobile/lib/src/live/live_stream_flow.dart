@@ -10,6 +10,7 @@ import '../../core/config/api_config.dart';
 import '../../core/i18n/translation_service.dart';
 import '../../core/live/agora_stream_controller.dart';
 import '../../core/live/agora_stream_view.dart';
+import '../../core/live/host_language_scout.dart';
 import '../../core/live/host_speech_captions.dart';
 import '../../core/live/live_hear_translation.dart';
 import '../../core/live/live_languages.dart';
@@ -1424,6 +1425,8 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
   Timer? _perSecondBillingTimer;
   Timer? _viewerPollTimer;
   HostSpeechCaptions? _hostSpeech;
+  HostLanguageScout? _hostLanguageScout;
+  String _hostSpokenLang = 'en';
   String? _lastSpokenCaptionKey;
   int _sessionSeconds = 0;
   double _sessionCoinsCharged = 0.0;
@@ -1567,6 +1570,8 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
     _inLiveInviteSub?.cancel();
     unawaited(_hostSpeech?.stop());
     _hostSpeech = null;
+    _hostLanguageScout?.dispose();
+    _hostLanguageScout = null;
     _liveTimer?.cancel();
     _chatInput.dispose();
     super.dispose();
@@ -1735,8 +1740,18 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
         XLiveSocketClient.instance.requestStreamViewers(id);
       }
       if (_isHost && (stream.captionsEnabled || stream.saveEnabled)) {
+        final initialLang = normalizeLiveLang(AuthSession.instance.user?.language);
+        _hostSpokenLang = initialLang.isEmpty ? 'en' : initialLang;
         _hostSpeech = HostSpeechCaptions(onChunk: _handleHostCaptionLine);
-        unawaited(_hostSpeech!.start(lang: AuthSession.instance.user?.language));
+        unawaited(_hostSpeech!.start(lang: _hostSpokenLang));
+        _hostLanguageScout?.dispose();
+        _hostLanguageScout = HostLanguageScout(
+          getCurrentLang: () => _hostSpokenLang,
+          getLastSttResultAt: () => _hostSpeech?.lastResultAt,
+          onLanguageDetected: (detected) {
+            unawaited(_switchHostSpokenLanguage(detected, fromAutoDetect: true));
+          },
+        );
       } else if (!_isHost && _hearTranslate && (stream.captionsEnabled || stream.saveEnabled)) {
         _agoraController.setRemoteAudioDucked(true);
         LiveHearTranslation.instance.enabled = true;
@@ -2110,6 +2125,78 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
         );
       }
     }
+  }
+
+  Future<void> _switchHostSpokenLanguage(String lang, {bool fromAutoDetect = false}) async {
+    final normalized = normalizeLiveLang(lang);
+    final next = normalized.isEmpty ? 'en' : normalized;
+    if (next == _hostSpokenLang) return;
+    if (mounted) {
+      setState(() => _hostSpokenLang = next);
+    } else {
+      _hostSpokenLang = next;
+    }
+    await _hostSpeech?.switchLanguage(next);
+    if (mounted && fromAutoDetect) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Captions switched to ${liveLangLabel(next)}'),
+          duration: const Duration(milliseconds: 1800),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _openHostLanguagePicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1A22),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Speaking language',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Auto-detect is active. You can also switch manually anytime.',
+                  style: TextStyle(color: Colors.white60, fontSize: 13),
+                ),
+                const SizedBox(height: 14),
+                for (final code in liveLangs)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    title: Text(
+                      liveLangLabel(code),
+                      style: TextStyle(
+                        color: _hostSpokenLang == code ? const Color(0xFFC084FC) : Colors.white,
+                        fontWeight: _hostSpokenLang == code ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    trailing: _hostSpokenLang == code
+                        ? const Icon(Icons.check_circle_rounded, color: Color(0xFFC084FC), size: 22)
+                        : null,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      unawaited(_switchHostSpokenLanguage(code));
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _handleHostCaptionLine(StreamTranscriptLine line) {
@@ -2735,6 +2822,9 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
                     onSttChunk: _isHost && ((_stream?.captionsEnabled ?? false) || (_stream?.saveEnabled ?? false))
                         ? _onHostSttChunk
                         : null,
+                    onHostAudioFrame: _isHost && ((_stream?.captionsEnabled ?? false) || (_stream?.saveEnabled ?? false))
+                        ? (pcm) => _hostLanguageScout?.feedPcm(pcm)
+                        : null,
                     recordLocally: _isHost && (_stream?.saveEnabled == true),
                     hostName: _stream?.hostName ?? 'Creator',
                     hostAvatarUrl: _stream?.hostAvatarUrl,
@@ -2798,7 +2888,34 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
                                     active: _ccVisible,
                                     onPressed: _toggleCc,
                                   ),
-                                  const SizedBox(width: 2),
+                                  const SizedBox(width: 4),
+                                  GestureDetector(
+                                    onTap: _openHostLanguagePicker,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: Colors.white24),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            liveLangShortLabel(_hostSpokenLang),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 15),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
                                 ],
                                 IconButton(
                                   visualDensity: VisualDensity.compact,

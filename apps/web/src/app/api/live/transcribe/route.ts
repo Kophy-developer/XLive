@@ -29,14 +29,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "audio_too_large" }, { status: 413 });
   }
 
-  const languageHint = normalizeLiveLang(String(form.get("language") || form.get("lang") || ""));
+  const rawLang = String(form.get("language") || form.get("lang") || "").trim().toLowerCase();
+  const languageHint = rawLang === "auto" ? "" : normalizeLiveLang(rawLang);
   const filename =
     (typeof (file as File).name === "string" && (file as File).name) || "audio.webm";
 
   const upstream = new FormData();
   upstream.append("file", file, filename);
   upstream.append("model", "whisper-large-v3-turbo");
-  upstream.append("response_format", "json");
+  upstream.append("response_format", "verbose_json");
   if (languageHint) upstream.append("language", languageHint);
 
   try {
@@ -53,15 +54,17 @@ export async function POST(req: NextRequest) {
       );
     }
     let text = "";
+    let detected = "";
     try {
-      const json = JSON.parse(raw) as { text?: string };
+      const json = JSON.parse(raw) as { text?: string; language?: string };
       text = String(json.text || "").trim();
+      detected = normalizeLiveLang(json.language) || "";
     } catch {
       text = raw.trim();
     }
     return NextResponse.json({
       text,
-      language: languageHint || undefined,
+      language: detected || languageHint || undefined,
       provider: "groq",
     });
   } catch {

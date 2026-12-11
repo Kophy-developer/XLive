@@ -12,8 +12,17 @@ export function normalizeLiveLang(input?: string | null): LiveLang | "" {
   if (!input) return "";
   const raw = input.trim().toLowerCase().replace("_", "-");
   if (!raw) return "";
+  if (raw === "english" || raw.startsWith("english")) return "en";
+  if (raw === "spanish" || raw === "espanol" || raw === "español" || raw.startsWith("spanish")) return "es";
+  if (raw === "french" || raw === "francais" || raw === "français" || raw.startsWith("french")) return "fr";
   const base = raw.split("-")[0] || "";
-  if (base === "zh" || raw.startsWith("zh") || raw.includes("cmn") || raw.includes("mandarin")) {
+  if (
+    base === "zh" ||
+    raw.startsWith("zh") ||
+    raw.includes("cmn") ||
+    raw.includes("mandarin") ||
+    raw.includes("chinese")
+  ) {
     return "zh";
   }
   if ((LIVE_LANGS as readonly string[]).includes(base)) return base as LiveLang;

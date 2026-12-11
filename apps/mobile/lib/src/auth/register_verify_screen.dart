@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/session/auth_session.dart';
 import '../../features/auth/models/auth_models.dart';
-import '../profile/profile_screens.dart';
 import 'auth_constants.dart';
 import 'auth_widgets.dart';
+import 'language_onboarding_screen.dart';
 
 class RegisterVerifyScreen extends StatefulWidget {
   const RegisterVerifyScreen({
@@ -112,9 +112,11 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
         displayName: displayName.isEmpty ? null : displayName,
       );
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (r) => false);
-      if (!mounted) return;
-      await Navigator.push<bool>(context, MaterialPageRoute<bool>(builder: (_) => const EditProfileScreen()));
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const LanguageOnboardingScreen()),
+        (r) => false,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authErrorMessage(e))));
