@@ -105,7 +105,7 @@ function CreateAccountForm() {
       setUser(user);
       setAuthenticated(true);
       connectSocket();
-      router.push("/home");
+      router.push("/auth/choose-language");
     } catch (err) {
       setError((err as Error).message || "Verification failed");
     } finally {

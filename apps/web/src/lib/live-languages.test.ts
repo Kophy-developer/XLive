@@ -8,6 +8,11 @@ assert.equal(normalizeLiveLang("zh-CN"), "zh");
 assert.equal(normalizeLiveLang("zh-Hans"), "zh");
 assert.equal(normalizeLiveLang("mandarin"), "zh");
 assert.equal(normalizeLiveLang("de"), "");
+assert.equal(normalizeLiveLang("English"), "en");
+assert.equal(normalizeLiveLang("spanish"), "es");
+assert.equal(normalizeLiveLang("French"), "fr");
+assert.equal(normalizeLiveLang("Chinese"), "zh");
+assert.equal(normalizeLiveLang("Portuguese"), "");
 
 assert.equal(speechLocaleForLang("es"), "es-ES");
 assert.equal(speechLocaleForLang("zh"), "zh-CN");

@@ -17,10 +17,10 @@ class _LanguageOnboardingScreenState extends State<LanguageOnboardingScreen> {
   static const _purple = Color(0xFF8A2DDC);
 
   static const _options = <({String code, String title, String subtitle})>[
-    (code: 'en', title: 'English', subtitle: 'English'),
-    (code: 'es', title: 'Spanish', subtitle: 'Español'),
-    (code: 'fr', title: 'French', subtitle: 'Français'),
-    (code: 'zh', title: 'Mandarin', subtitle: '中文 (普通话)'),
+    (code: 'en', title: 'English', subtitle: 'EN'),
+    (code: 'es', title: 'Spanish', subtitle: 'ES'),
+    (code: 'fr', title: 'French', subtitle: 'FR'),
+    (code: 'zh', title: 'Mandarin', subtitle: 'ZH'),
   ];
 
   String? _selected;

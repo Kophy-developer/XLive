@@ -1747,7 +1747,6 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
         _hostLanguageScout?.dispose();
         _hostLanguageScout = HostLanguageScout(
           getCurrentLang: () => _hostSpokenLang,
-          getLastSttResultAt: () => _hostSpeech?.lastResultAt,
           onLanguageDetected: (detected) {
             unawaited(_switchHostSpokenLanguage(detected, fromAutoDetect: true));
           },
@@ -2901,6 +2900,8 @@ class _LiveDuringScreenState extends State<LiveDuringScreen> with WidgetsBinding
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
+                                          const Icon(Icons.mic_rounded, color: Colors.white70, size: 12),
+                                          const SizedBox(width: 4),
                                           Text(
                                             liveLangShortLabel(_hostSpokenLang),
                                             style: const TextStyle(

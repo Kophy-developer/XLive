@@ -317,6 +317,8 @@ function LiveStreamContent() {
   const [shareHint, setShareHint] = useState("");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [captionsOn, setCaptionsOn] = useState(true);
+  const [hostSpeechOverride, setHostSpeechOverride] = useState<string | null>(null);
+  const hostSpeechLang = hostSpeechOverride || normalizeLiveLang(user?.language) || "en";
   const [hearTranslate, setHearTranslate] = useState(true);
   const hearTranslateRef = useRef(true);
   const translatorLiveRef = useRef(false);
@@ -924,7 +926,7 @@ function LiveStreamContent() {
       return;
     }
     const stop = startHostSpeechCaptions({
-      lang: user?.language,
+      lang: hostSpeechLang,
       onChunk: (chunk) => {
         const shown = captionTextForRole(chunk, true);
         if (shown) showCaption(shown);
@@ -932,7 +934,7 @@ function LiveStreamContent() {
       },
     });
     return stop;
-  }, [joined, isHost, isMuted, stream?.captionsEnabled, stream?.saveEnabled, streamId, user?.language, showCaption]);
+  }, [joined, isHost, isMuted, stream?.captionsEnabled, stream?.saveEnabled, streamId, hostSpeechLang, showCaption]);
 
   useEffect(() => {
     if (!joined || !billingEnabled || isBroadcaster || pricePerMinute <= 0) return;
@@ -1501,6 +1503,20 @@ function LiveStreamContent() {
                 >
                   <Languages className="h-4 w-4" />
                 </button>
+                {isHost ? (
+                  <select
+                    value={hostSpeechLang}
+                    onChange={(e) => setHostSpeechOverride(e.target.value)}
+                    aria-label="Speaking language"
+                    title="Speaking language for captions"
+                    className="h-9 rounded-full bg-black/60 px-3 font-sans text-xs font-bold text-white backdrop-blur-md hover:bg-black/80 focus:outline-none focus:ring-1 focus:ring-brand-purple"
+                  >
+                    <option value="en">EN</option>
+                    <option value="es">ES</option>
+                    <option value="fr">FR</option>
+                    <option value="zh">ZH</option>
+                  </select>
+                ) : null}
                 {!isHost ? (
                   <button
                     type="button"

@@ -14,12 +14,9 @@ class HostSpeechCaptions {
   bool _wanted = false;
   bool _starting = false;
   bool _initialized = false;
+  bool _switching = false;
   String _activeLocale = 'en_US';
   String _activeSource = 'en';
-  DateTime? _lastResultAt;
-
-  String get activeLang => _activeSource;
-  DateTime? get lastResultAt => _lastResultAt;
 
   Future<void> start({String? lang}) async {
     _wanted = true;
@@ -32,13 +29,13 @@ class HostSpeechCaptions {
       if (!_initialized) {
         final ready = await _speech.initialize(
           onStatus: (status) {
-            if (!_wanted) return;
+            if (!_wanted || _switching) return;
             if (status == 'done' || status == 'notListening') {
               unawaited(_listen());
             }
           },
           onError: (_) {
-            if (!_wanted) return;
+            if (!_wanted || _switching) return;
             unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () {
               if (_wanted) unawaited(_listen());
             }));
@@ -60,16 +57,22 @@ class HostSpeechCaptions {
     _activeSource = nextSource;
     _activeLocale = speechLocaleForLang(_activeSource);
     if (!_wanted) return;
+    if (_switching) return;
+    _switching = true;
     try {
-      await _speech.stop();
-    } catch (_) {}
-    await Future<void>.delayed(const Duration(milliseconds: 150));
-    if (!_wanted) return;
-    if (!_initialized) {
-      await start(lang: _activeSource);
-      return;
+      try {
+        await _speech.stop();
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!_wanted) return;
+      if (!_initialized) {
+        await start(lang: _activeSource);
+        return;
+      }
+      await _listen();
+    } finally {
+      _switching = false;
     }
-    await _listen();
   }
 
   Future<void> _listen() async {
@@ -81,7 +84,6 @@ class HostSpeechCaptions {
         onResult: (result) {
           final text = result.recognizedWords.trim();
           if (text.isEmpty) return;
-          _lastResultAt = DateTime.now();
           onChunk(
             StreamTranscriptLine(
               segmentId: 'speech_${DateTime.now().millisecondsSinceEpoch}',

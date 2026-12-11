@@ -10,6 +10,11 @@ void main() {
     expect(normalizeLiveLang('zh-Hans'), 'zh');
     expect(normalizeLiveLang('mandarin'), 'zh');
     expect(normalizeLiveLang('de'), '');
+    expect(normalizeLiveLang('English'), 'en');
+    expect(normalizeLiveLang('spanish'), 'es');
+    expect(normalizeLiveLang('French'), 'fr');
+    expect(normalizeLiveLang('Chinese'), 'zh');
+    expect(normalizeLiveLang('Portuguese'), '');
   });
 
   test('speech locales', () {

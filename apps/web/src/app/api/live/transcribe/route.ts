@@ -5,6 +5,29 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+const HALLUCINATED_PHRASES = new Set([
+  "",
+  "so",
+  "you",
+  "bye",
+  "bye bye",
+  "thank you",
+  "thanks",
+  "thanks for watching",
+  "thank you for watching",
+  "subtitles by the amara org",
+]);
+
+function isHallucinatedTranscript(text: string) {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[.,!?;:"'`()\[\]{}\-–—¡¿…]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!normalized) return true;
+  return normalized.split(" ").length <= 3 && HALLUCINATED_PHRASES.has(normalized);
+}
+
 export async function POST(req: NextRequest) {
   const key = process.env.GROQ_API_KEY;
   if (!key) {
@@ -59,12 +82,16 @@ export async function POST(req: NextRequest) {
       const json = JSON.parse(raw) as { text?: string; language?: string };
       text = String(json.text || "").trim();
       detected = normalizeLiveLang(json.language) || "";
+      if (isHallucinatedTranscript(text)) {
+        text = "";
+        detected = "";
+      }
     } catch {
       text = raw.trim();
     }
     return NextResponse.json({
       text,
-      language: detected || languageHint || undefined,
+      language: detected || (text ? languageHint || undefined : undefined),
       provider: "groq",
     });
   } catch {
